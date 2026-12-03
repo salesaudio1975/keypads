@@ -430,3 +430,25 @@ body.plv .top .actions,body.plv #subline{display:none}
 .pchg span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
 .pce{background:#e3eef5;color:#1f5673}.pcn{background:#eee7f7;color:#5b3f86}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pce{background:#1d3442;color:#9fd0ea}:root:not([data-theme="light"]) .pcn{background:#30263f;color:#cdb6ef}}
+
+/* client notes panel and Done / Clear (12-02-26C) */
+.npanel{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.npanel h3{margin:0;padding:12px 16px;font-size:16px;display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.nseg{display:inline-flex;margin-left:auto;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.nseg button{border:0;background:none;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--fg)}
+.nseg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.nrow{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}
+.nrow:last-child{border-bottom:0}
+.nrow .nk{text-align:left;background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--fg);font-size:13px;cursor:pointer}
+.nrow .nk small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.nrow .nt{overflow-wrap:anywhere}.nrow .nt b{font-weight:600}
+.nrow.done .nt{opacity:.6;text-decoration:line-through}
+.nempty{margin:0;padding:12px 16px;color:var(--muted);font-size:14px}
+.nnew{display:inline-block;white-space:nowrap;background:#d9480f;color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-right:4px;vertical-align:1px;text-decoration:none}
+.nact,.nx{display:flex;gap:6px}
+.nact button,.nx button{font:inherit;font-size:13px;padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;white-space:nowrap}
+.nact .ok,.nx .ok{border-color:#2e7d32;color:#2e7d32}.nact .rm,.nx .rm{color:#b42318}
+.kp.card .notestrip .nx{float:right;margin:0 0 4px 8px}.kp.card .notestrip .nx button{font-size:12px;padding:2px 8px}
+.kp.card .notestrip.isdone{background:#f1f3f4;color:#7a8288}.kp.card .notestrip.isdone .ntx,.kp.card .notestrip.isdone b{text-decoration:line-through}
+@media (max-width:640px){.nrow{grid-template-columns:minmax(0,1fr)}.nseg{margin-left:0}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .kp.card .notestrip.isdone{background:#22272b;color:#8b959c}:root:not([data-theme="light"]) .nact .ok,:root:not([data-theme="light"]) .nx .ok{border-color:#6fbf73;color:#8fd493}}
