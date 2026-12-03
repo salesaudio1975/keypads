@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="12-02-26A";   // shown at the bottom of every page; bump with each release
+const VERSION="12-02-26B";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -632,14 +632,28 @@ async function loadRows(){if(!KP_API)return;$("pMsg").textContent="Loading proje
   catch(e){$("pMsg").textContent="Couldn't load the projects list. Check the internet connection, then tap Refresh."}}
 const when=iso=>{if(!iso)return"";const d=new Date(iso);return isNaN(d)?"":d.toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})};
 const stCls=t=>/^approved/i.test(t)?"ok":/link sent/i.test(t)?"draft":"wait";
-function drawRows(){if(!ROWS)return;const q=$("pSearch").value.trim().toLowerCase();
+// how many keypads the client edited and how many notes they left, worked out here from their latest link (Jeff, Dec 2: "can we see how many they've edited or left notes on")
+const CNT=new Map();let cntBusy=false;
+function cntOf(p){const sent=p.sent&&p.sent.length,now=new Set(p.kp.map(k=>T(k.n)));let e=0,n=0;
+  p.kp.forEach(k=>{const s=k.sent;
+    if(!s){if(sent)e++}else if(k.labels.some((l,i)=>T(l)!==T(s.l[i]))||typeName(k)!==s.ty||T(k.loc)!==T(s.loc)||T(k.floor)!==T(s.floor))e++;
+    if(T(k.note)&&T(k.note)!==T(s&&s.note))n++;
+    k.labels.forEach((l,i)=>{const v=bnOf(k,i);if(v&&v!==T(s&&Array.isArray(s.bn)?s.bn[i]:""))n++})});
+  if(sent)e+=p.sent.filter(x=>!now.has(T(x.n))).length;return {e,n}}
+async function countRows(){if(cntBusy||!ROWS)return;cntBusy=true;let any=false;
+  try{for(const r of ROWS){if(!r.clink||CNT.has(r.clink))continue;let c={e:0,n:0};
+    const p=await tryOpen(linkTok(r.clink),r.client);
+    if(p){if(p.kp.some(k=>!k.sent)){const p0=await tryOpen(linkTok(r.link),r.client);if(p0)markFromOrig(p,p0)}c=cntOf(p)}
+    CNT.set(r.clink,c);any=true}}finally{cntBusy=false}
+  if(any)drawRows()}
+function drawRows(){if(!ROWS)return;setTimeout(countRows,0);const q=$("pSearch").value.trim().toLowerCase();
   const hit=ROWS.filter(r=>!q||[r.title,r.client,r.status,r.types,r.finish].join(" ").toLowerCase().includes(q));
   const n={Open:0,Closed:0};hit.forEach(r=>n[jobOf(r)]++);$("pnOpen").textContent=n.Open;$("pnClosed").textContent=n.Closed;
   $("pJob").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.j===JOB));
   const rs=hit.filter(r=>jobOf(r)===JOB).sort((a,b)=>String(b.last).localeCompare(String(a.last))),other=JOB==="Open"?"Closed":"Open";
   $("pRows").innerHTML=!ROWS.length?`<p class="hint">No projects yet. Each client link you make is added here, or tap “Add an existing link”.</p>`
   :!rs.length?`<p class="hint">${q?`No ${JOB.toLowerCase()} jobs match “${esc(q)}”.`:JOB==="Open"?"No open jobs. Everything is closed.":"No closed jobs yet. Tap “Close job” on a finished project to move it here."}${n[other]?` ${n[other]} ${other.toLowerCase()} job${n[other]===1?"":"s"}${q?(n[other]===1?" matches":" match"):""} under <button type="button" class="linkbtn" data-j="${other}">${other==="Open"?"Open jobs":"Closed"}</button>.`:""}</p>`:
-  `<table class="ptab"><thead><tr><th>Project</th><th class="hs">Keypads</th><th>Status</th><th class="hs">Last activity</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr data-id="${esc(r.id)}"><td class="pn"><b>${esc(r.title||"Untitled")}</b><small>${esc(r.client)}</small></td><td class="hs">${esc(r.keypads)}<small>${esc(r.types)}${r.finish?" · "+esc(r.finish):""}</small></td><td><span class="pst ${stCls(r.status)}">${esc(r.status||"Link sent")}</span>${r.approved?`<small>${esc(r.approved)} approved</small>`:""}</td><td class="hs">${esc(when(r.last))}</td><td><div class="pact"><button type="button" class="btnx primary" data-act="open">Open</button><button type="button" class="btnx" data-act="copy">Copy link</button><button type="button" class="btnx" data-act="job">${jobOf(r)==="Open"?"Close job":"Reopen"}</button><button type="button" class="btnx danger" data-act="rm" aria-label="Remove from list">${rmArm===r.id?"Tap to remove":"Remove"}</button></div></td></tr>`).join("")}</tbody></table>`}
+  `<table class="ptab"><thead><tr><th>Project</th><th class="hs">Keypads</th><th>Status</th><th class="hs">Last activity</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr data-id="${esc(r.id)}"><td class="pn"><b>${esc(r.title||"Untitled")}</b><small>${esc(r.client)}</small></td><td class="hs">${esc(r.keypads)}<small>${esc(r.types)}${r.finish?" · "+esc(r.finish):""}</small></td><td><span class="pst ${stCls(r.status)}">${esc(r.status||"Link sent")}</span>${r.approved?`<small>${esc(r.approved)} approved</small>`:""}${(()=>{const c=CNT.get(r.clink||"");return c&&(c.e||c.n)?`<small class="pchg">${c.e?`<span class="pce">✎ ${c.e} edited</span>`:""}${c.n?`<span class="pcn">💬 ${c.n} note${c.n===1?"":"s"}</span>`:""}</small>`:""})()}</td><td class="hs">${esc(when(r.last))}</td><td><div class="pact"><button type="button" class="btnx primary" data-act="open">Open</button><button type="button" class="btnx" data-act="copy">Copy link</button><button type="button" class="btnx" data-act="job">${jobOf(r)==="Open"?"Close job":"Reopen"}</button><button type="button" class="btnx danger" data-act="rm" aria-label="Remove from list">${rmArm===r.id?"Tap to remove":"Remove"}</button></div></td></tr>`).join("")}</tbody></table>`}
 // links made before change marks (11-18-26A) carry no "sent": what was sent is the link the team made, so compare the client's latest with it (Jeff, Nov 24)
 function markFromOrig(p,p0){const by=new Map(p0.kp.map(k=>[T(k.n),k]));
   p.kp.forEach(k=>{if(k.sent)return;const o=by.get(T(k.n));if(o)k.sent={l:o.labels.slice(),ty:typeName(o),loc:o.loc||"",floor:o.floor||"",note:o.note||"",bn:o.labels.map((l,i)=>bnOf(o,i))}});

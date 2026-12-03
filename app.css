@@ -424,3 +424,9 @@ body.plv .top .actions,body.plv #subline{display:none}
 .bnf{display:none;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .bnw.on .bnl{display:none}.bnw.on .bnf{display:flex}
 .bni{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);resize:vertical;min-height:52px;line-height:1.3}
+
+/* edited / notes counts on the projects list (12-02-26B) */
+.ptab td small.pchg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pchg span{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+.pce{background:#e3eef5;color:#1f5673}.pcn{background:#eee7f7;color:#5b3f86}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pce{background:#1d3442;color:#9fd0ea}:root:not([data-theme="light"]) .pcn{background:#30263f;color:#cdb6ef}}
