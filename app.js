@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="11-25-26D";   // shown at the bottom of every page; bump with each release
+const VERSION="12-02-26A";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -96,12 +96,17 @@ const mkB=(k,i)=>!PLAIN()&&chgB(k,i);   // outline a changed button
 const lbl=(k,i)=>CV==="orig"&&!PVR&&chgB(k,i)?(k.sent.l[i]||""):(k.labels[i]||"");
 // the old name on a changed button (Jeff picked "B2", a dark "was …" pill, Nov 24)
 const wasT=(k,i)=>CV!=="orig"&&CV!=="clean"&&chgB(k,i)?`<span class="was">was ${esc(T(k.sent.l[i])||"blank")}</span>`:"";
-function kpChg(k){const c={btns:[],type:false,where:false,isNew:false,note:T(k.note)&&T(k.note)!==T(k.sent&&k.sent.note)?T(k.note):""};
+// a note on each button (Jeff, Dec 2: "is there a spot for a client to leave a note for a button"): k.bn[i] goes with k.labels[i]
+const bnOf=(k,i)=>T(k&&Array.isArray(k.bn)?k.bn[i]:"");
+const bnList=k=>k.labels.map((l,i)=>[i,bnOf(k,i)]).filter(x=>x[1]);
+const bnName=(k,i)=>T(k.labels[i])?"“"+T(k.labels[i])+"”":"button "+(i+1);
+function fixBn(k){if(!Array.isArray(k.bn))return;k.bn=k.labels.map((l,i)=>String(k.bn[i]||""));if(!k.bn.some(v=>v.trim()))delete k.bn}
+function kpChg(k){const c={btns:[],type:false,where:false,isNew:false,note:T(k.note)&&T(k.note)!==T(k.sent&&k.sent.note)?T(k.note):"",bn:bnList(k).filter(([i,v])=>v!==T(k.sent&&Array.isArray(k.sent.bn)?k.sent.bn[i]:"")).map(x=>x[0])};
   if(!k.sent){c.isNew=!!(D.sent&&D.sent.length);}
   else{k.labels.forEach((l,i)=>{if(chgB(k,i))c.btns.push(i)});c.type=typeName(k)!==k.sent.ty;c.where=T(k.loc)!==T(k.sent.loc)||T(k.floor)!==T(k.sent.floor)}
-  c.any=!!(c.btns.length||c.type||c.where||c.isNew||c.note);return c}
+  c.any=!!(c.btns.length||c.type||c.where||c.isNew||c.note||c.bn.length);return c}
 const gone=()=>{if(!D.sent)return[];const now=new Set(D.kp.map(k=>T(k.n)));return D.sent.filter(x=>!now.has(T(x.n)))};
-function stampSent(){D.kp.forEach(k=>{k.sent={l:k.labels.slice(),ty:typeName(k),loc:k.loc||"",floor:k.floor||"",note:k.note||""}});D.sent=D.kp.map(k=>({n:String(k.n),loc:k.loc||""}))}
+function stampSent(){D.kp.forEach(k=>{k.sent={l:k.labels.slice(),ty:typeName(k),loc:k.loc||"",floor:k.floor||"",note:k.note||"",bn:k.labels.map((l,i)=>bnOf(k,i))}});D.sent=D.kp.map(k=>({n:String(k.n),loc:k.loc||""}))}
 // what the keypad cards show once a client has changed things (Jeff, Nov 24: "original, changed with original and only changed"):
 // "clean" = the client's names with no change marks at all, for printing (Jeff, Nov 25); "orig" = the names that were sent, "both" = the edits with a "was …" pill on each changed button, "only" = only the changed keypads
 let CV=["orig","both","only","clean"].includes(ls.get("kp:cv"))?ls.get("kp:cv"):ls.get("kp:only")===true?"only":"both",PVR=false;
@@ -154,7 +159,7 @@ const finName=(v,g="alisse")=>(finList(g).find(f=>f[0]===v)||[0,v])[1];
 const typeName=k=>{const gs=gangsOf(k);if(gs)return gs.length+"-gang: "+gs.map(t=>t[2]).join(" + ");const t=typeOf(k);return t?t[2]:"Alisse "+layName(k.cols)};
 const tagOf=k=>{const t=typeOf(k),nb=k.cols.reduce((a,b)=>a+b,0),gs=gangsOf(k);if(gs)return FAMS[t[1]].n+" "+gs.length+"-gang, "+nb+" buttons";return (t?FAMS[t[1]].n+(t[6]&&t[6].hy?" hybrid":"")+" ":groups().length>1?"Alisse ":"")+nb+"-button"};
 const groups=()=>{const s=new Set(D.kp.map(grpOf));if(!s.size)s.add("alisse");return GROUPS.filter(g=>s.has(g))};
-function chgBar(){if(!D.sent)return"";const ch=D.kp.filter(k=>kpChg(k).any),nb=D.kp.reduce((a,k)=>a+kpChg(k).btns.length,0),nn=D.kp.filter(k=>kpChg(k).note).length,gn=gone();
+function chgBar(){if(!D.sent)return"";const ch=D.kp.filter(k=>kpChg(k).any),nb=D.kp.reduce((a,k)=>a+kpChg(k).btns.length,0),nn=D.kp.reduce((a,k)=>{const c=kpChg(k);return a+(c.note?1:0)+c.bn.length},0),gn=gone();
   if(!ch.length&&!gn.length){if(CV!=="both"){CV="both";ls.set("kp:cv",CV)}return ""}
   const who=MODE==="builder"?"The client":"You";
   const bits=[nb?nb+" button name"+(nb===1?"":"s"):"",nn?nn+" note"+(nn===1?"":"s"):"",gn.length?"removed "+gn.map(x=>"keypad "+esc(x.n)+(x.loc?" ("+esc(x.loc)+")":"")).join(", "):""].filter(Boolean);
@@ -175,7 +180,7 @@ function render(){
     return `<section class="floor"><h2><span>${esc(/basement|floor|level|attic|roof|garage|cellar|apartment|apt\b|unit|suite|penthouse|residence|building|wing|house/i.test(f)?f:f+" floor")} · ${ks.length} keypad${ks.length===1?"":"s"}${nOk?` · ${all?"all ":""}${nOk} approved`:""}</span><button type="button" class="btnx apf${all?"":" go"}" data-floor="${esc(f)}" data-act="${all?"unlock":"approve"}">${all?"Unlock this floor":"✓ Approve this floor"}</button></h2><div class="grid">${ks.map(([k,i])=>{
       const p=plate(k),own=k.finish&&finOk(grpOf(k),k.finish),cg=kpChg(k),ct=chgText(k,cg);
       const lp=String(k.loc||"").split("·").map(x=>x.trim()).filter(Boolean),room=lp[0]||"No location yet",spot=lp.slice(1).join(" · ")||(f==="No floor"?"":/basement|floor|level|attic|roof|garage|cellar|apartment|apt\b|unit|suite|penthouse|residence|building|wing|house/i.test(f)?f:f+" floor");
-      return `<div class="kp card${k.ok?" ok":""}${p.bad.length?" toolong":""}${cg.any&&!PLAIN()?" changed":""}" tabindex="0" role="button" data-i="${i}" aria-label="${k.ok?"Keypad "+esc(k.n)+", "+esc(room)+", approved":"Edit keypad "+esc(k.n)+", "+esc(room)}"><div class="khead"><span class="num${String(k.n).length>3?" long":""}">${esc(k.n)}</span><div class="kt"><b class="room">${esc(room)}</b>${spot?`<span class="spot">${esc(spot)}</span>`:""}</div>${MODE==="builder"?`<button type="button" class="cpb" data-cp="${i}" title="Copy a picture of this keypad to paste into a drawing" aria-label="Copy a picture of keypad ${esc(k.n)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>`:""}<button type="button" class="okb" data-ok="${i}" aria-pressed="${!!k.ok}" title="${k.ok?"Approved. Tap to unlock":"Approve and lock this keypad"}" aria-label="${k.ok?"Unlock keypad "+esc(k.n):"Approve keypad "+esc(k.n)}">✓</button></div>${p.bad.length?`<div class="strip">⚠ Name${p.bad.length>1?"s":""} too long: <b>${p.bad.map(x=>esc(x.trim())).join(", ")}</b><span>Tap to fix</span></div>`:""}${ct&&!PLAIN()?`<div class="chgstrip">✎ ${ct}</div>`:""}${T(k.note)&&!PLAIN()?`<div class="notestrip"><b>Note:</b> ${esc(T(k.note))}</div>`:""}<div class="wallbox ${wallCls(k)}">${p.html}</div><div class="cap">${(()=>{const g=grpOf(k),v=kFin(k),fc=(finList(g).find(x=>x[0]===v)||[0,v,"#ccc"])[2];return `<small class="fin${own?" own":""}"><i class="sw" style="background:${fc}"></i>${esc(finName(v,g)+codeOf(g,v))}${own?" (own finish)":MODE==="client"&&v!==projFin(g)?" (previewing)":""}</small>`})()}<div class="kfoot"><span class="tag">${esc(tagOf(k))}</span>${k.ok?`<span class="appr">✓ Approved</span>`:`<span class="edit">${p.bad.length?"Tap to fix":"Tap to edit"}</span>`}</div></div></div>`}).join("")}</div></section>`;
+      return `<div class="kp card${k.ok?" ok":""}${p.bad.length?" toolong":""}${cg.any&&!PLAIN()?" changed":""}" tabindex="0" role="button" data-i="${i}" aria-label="${k.ok?"Keypad "+esc(k.n)+", "+esc(room)+", approved":"Edit keypad "+esc(k.n)+", "+esc(room)}"><div class="khead"><span class="num${String(k.n).length>3?" long":""}">${esc(k.n)}</span><div class="kt"><b class="room">${esc(room)}</b>${spot?`<span class="spot">${esc(spot)}</span>`:""}</div>${MODE==="builder"?`<button type="button" class="cpb" data-cp="${i}" title="Copy a picture of this keypad to paste into a drawing" aria-label="Copy a picture of keypad ${esc(k.n)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>`:""}<button type="button" class="okb" data-ok="${i}" aria-pressed="${!!k.ok}" title="${k.ok?"Approved. Tap to unlock":"Approve and lock this keypad"}" aria-label="${k.ok?"Unlock keypad "+esc(k.n):"Approve keypad "+esc(k.n)}">✓</button></div>${p.bad.length?`<div class="strip">⚠ Name${p.bad.length>1?"s":""} too long: <b>${p.bad.map(x=>esc(x.trim())).join(", ")}</b><span>Tap to fix</span></div>`:""}${ct&&!PLAIN()?`<div class="chgstrip">✎ ${ct}</div>`:""}${T(k.note)&&!PLAIN()?`<div class="notestrip"><b>Note:</b> ${esc(T(k.note))}</div>`:""}${!PLAIN()?bnList(k).map(([bi,v])=>`<div class="notestrip bnstrip${cg.bn.includes(bi)?" new":""}"><b>Note on ${esc(bnName(k,bi))}:</b> ${esc(v)}</div>`).join(""):""}<div class="wallbox ${wallCls(k)}">${p.html}</div><div class="cap">${(()=>{const g=grpOf(k),v=kFin(k),fc=(finList(g).find(x=>x[0]===v)||[0,v,"#ccc"])[2];return `<small class="fin${own?" own":""}"><i class="sw" style="background:${fc}"></i>${esc(finName(v,g)+codeOf(g,v))}${own?" (own finish)":MODE==="client"&&v!==projFin(g)?" (previewing)":""}</small>`})()}<div class="kfoot"><span class="tag">${esc(tagOf(k))}</span>${k.ok?`<span class="appr">✓ Approved</span>`:`<span class="edit">${p.bad.length?"Tap to fix":"Tap to edit"}</span>`}</div></div></div>`}).join("")}</div></section>`;
   }).join("")||`<p class="hint">No keypads yet. Tap “+ Add keypad”${MODE==="builder"?", or paste them from the Google Sheet above":""}.</p>`;
   updSum();
 }
@@ -247,16 +252,18 @@ function openEd(i){cur=i;edFocus=-1;const k=D.kp[i];edSnap=clone(k);edKeep=false
   sel.value=ln;fillFin();gangUi();buildInputs();edPreview();$("edMore").open=isOpen("edinfo");$("edNote").value=k.note||"";
   if(ed.showModal)ed.showModal();else ed.setAttribute("open","");
 }
-document.addEventListener("focusin",e=>{if(e.target.matches&&e.target.matches("#edCols input")){edFocus=+e.target.dataset.b;edMark()}});
+document.addEventListener("focusin",e=>{if(e.target.matches&&e.target.matches("#edCols input[data-b]")){edFocus=+e.target.dataset.b;edMark()}});
+function bnHtml(k,i){const v=(Array.isArray(k.bn)&&k.bn[i])||"";
+  return `<div class="bnw${T(v)?" on":""}"><button type="button" class="bnl" data-nl="${i}">+ Add a note</button><label class="bnf"><span>Note for button ${i+1}</span><textarea class="bni" data-nb="${i}" rows="2" maxlength="300" placeholder="e.g. should also turn on the patio lights">${esc(v)}</textarea></label></div>`}
 function buildInputs(){const k=D.kp[cur],t=typeOf(k),gs=gangsOf(k);let idx=0;const nc=k.cols.length;
   const head=[];if(gs)gs.forEach((g,gi)=>g[4].forEach((c,j)=>head.push(gs.length===1?"":(gangSide(gi,gs.length)[0].toUpperCase()+gangSide(gi,gs.length).slice(1))+" keypad"+(g[4].length>1?(j?", right column":", left column"):"")+" (top to bottom)")));
   $("edCols").innerHTML=k.cols.map((cnt,ci)=>{let h=`<div><p class="colh">${head[ci]||(COLNAME[nc]||[])[ci]||"Column "+(ci+1)}</p>`;
-    for(let i=0;i<cnt;i++,idx++)h+=`<div class="bl"><span class="bn" aria-hidden="true">${idx+1}</span><input data-b="${idx}" value="${esc(k.labels[idx]||"")}" placeholder="Button ${idx+1} name (blank = no engraving)" autocomplete="off" aria-label="Button ${idx+1} name"><small data-m="${idx}"></small></div>`;
+    for(let i=0;i<cnt;i++,idx++)h+=`<div class="bl"><span class="bn" aria-hidden="true">${idx+1}</span><input data-b="${idx}" value="${esc(k.labels[idx]||"")}" placeholder="Button ${idx+1} name (blank = no engraving)" autocomplete="off" aria-label="Button ${idx+1} name"><small data-m="${idx}"></small>${bnHtml(k,idx)}</div>`;
     return h+"</div>"}).join("")+(t&&(gs?gs.some(g=>g[5]):t[5])?`<p class="small">Plus raise/lower buttons at the bottom (not engraved).</p>`:"");
   checkInputs();
 }
 function checkInputs(){const k=D.kp[cur];
-  document.querySelectorAll("#edCols input").forEach(inp=>{const i=+inp.dataset.b,raw=(k.labels[i]||"").trim(),m=document.querySelector(`#edCols small[data-m="${i}"]`);
+  document.querySelectorAll("#edCols input[data-b]").forEach(inp=>{const i=+inp.dataset.b,raw=(k.labels[i]||"").trim(),m=document.querySelector(`#edCols small[data-m="${i}"]`);
     const was=chgB(k,i)?(MODE==="builder"?"Client changed from “":"Was “")+(T(k.sent.l[i])||"blank")+"”. ":"";inp.classList.toggle("chg",!!was);
     if(!raw){inp.classList.remove("bad");m.className="ok1";m.textContent=was+"No engraving";return}
     const ln=fitLines(kase(raw),limitOf(k));inp.classList.toggle("bad",!ln);m.className=ln?(ln.length===1?"ok1":""):"bad";
@@ -271,7 +278,8 @@ function edPreview(){const k=D.kp[cur],g=grpOf(k),t=typeOf(k);$("edPv").classNam
   $("edMoreSum").innerHTML=[[k.loc||"Add a location",fl].filter(Boolean).join(" · "),t?t[2]:"Alisse "+k.cols.reduce((a,b)=>a+b,0)+"-button",finName(kFin(k),g)].map(x=>`<span class="chip">${esc(x)}<i aria-hidden="true">✎</i></span>`).join("")}
 function edMark(){const ks=$("edPv").querySelectorAll(".key:not(.rl),.cell");ks.forEach((e,i)=>e.classList.toggle("cur",i===edFocus))}
 function changed(){save();render();if(cur>=0)edPreview()}
-$("edCols").addEventListener("input",e=>{const i=e.target.dataset.b;if(i===undefined)return;D.kp[cur].labels[+i]=e.target.value;checkInputs();changed()});
+$("edCols").addEventListener("click",e=>{const b=e.target.closest("[data-nl]");if(!b)return;const w=b.parentElement;w.classList.add("on");w.querySelector("textarea").focus()});
+$("edCols").addEventListener("input",e=>{if(e.target.dataset.nb!==undefined){const k=D.kp[cur];if(!Array.isArray(k.bn))k.bn=k.labels.map(()=>"");k.bn[+e.target.dataset.nb]=e.target.value.slice(0,300);fixBn(k);changed();return}const i=e.target.dataset.b;if(i===undefined)return;D.kp[cur].labels[+i]=e.target.value;checkInputs();changed()});
 $("edN").addEventListener("input",e=>{D.kp[cur].n=e.target.value;$("edTitle").textContent="Keypad "+e.target.value;changed()});
 $("edLoc").addEventListener("input",e=>{D.kp[cur].loc=e.target.value;changed()});
 $("edNote").addEventListener("input",e=>{const v=e.target.value.slice(0,1000);if(v.trim())D.kp[cur].note=v;else delete D.kp[cur].note;changed()});
@@ -282,14 +290,14 @@ function setType(k,v){
   const old=k.labels.slice(),gs=gangsOf(k);
   if(v.startsWith("a:")){delete k.type;delete k.gt;k.cols=parseLayout(v.slice(2))}else{const t=TYPES.find(x=>x[0]===v);if(!t)return;k.type=v;
     if(gs){k.gt=k.gt.map((g,i)=>i===0||gs[i][1]!==t[1]?v:g);setGangs(k,k.gt,old);return}k.cols=t[4].slice()}
-  const n=k.cols.reduce((a,b)=>a+b,0);k.labels=k.labels.slice(0,n);while(k.labels.length<n)k.labels.push("");
+  const n=k.cols.reduce((a,b)=>a+b,0);k.labels=k.labels.slice(0,n);while(k.labels.length<n)k.labels.push("");fixBn(k);
   if(k.finish&&!finOk(grpOf(k),k.finish))delete k.finish}
 // re-lay the buttons gang by gang, keeping each gang's names where it can
-function setGangs(k,gt,old){const before=gangsOf(k)||[typeOf(k)],per=[];let i=0;old=old||k.labels;
-  before.forEach(t=>{const n=t?t[4].reduce((a,b)=>a+b,0):k.cols.reduce((a,b)=>a+b,0);per.push(old.slice(i,i+n));i+=n});
+function setGangs(k,gt,old){const before=gangsOf(k)||[typeOf(k)],per=[],perN=[];let i=0;old=old||k.labels;const oldN=Array.isArray(k.bn)?k.bn:[];
+  before.forEach(t=>{const n=t?t[4].reduce((a,b)=>a+b,0):k.cols.reduce((a,b)=>a+b,0);per.push(old.slice(i,i+n));perN.push(oldN.slice(i,i+n));i+=n});
   if(gt.length>1)k.gt=gt.slice();else delete k.gt;k.type=gt[0];
   const ts=gt.map(id=>TYPES.find(t=>t[0]===id));k.cols=ts.flatMap(t=>t[4]);k.labels=[];
-  ts.forEach((t,gi)=>{const n=t[4].reduce((a,b)=>a+b,0),l=(per[gi]||[]).slice(0,n);while(l.length<n)l.push("");k.labels.push(...l)});
+  const nb=[];ts.forEach((t,gi)=>{const n=t[4].reduce((a,b)=>a+b,0),l=(per[gi]||[]).slice(0,n),m=(perN[gi]||[]).slice(0,n);while(l.length<n)l.push("");while(m.length<n)m.push("");k.labels.push(...l);nb.push(...m)});if(Array.isArray(k.bn)){k.bn=nb;fixBn(k)}
   delete k.hpos;if(k.finish&&!finOk(grpOf(k),k.finish))delete k.finish}
 function gangUi(){const k=D.kp[cur],t=typeOf(k),box=$("edGangs");if(!box)return;
   if(!t){box.innerHTML="";return}
@@ -304,7 +312,7 @@ let delArm=0;
 $("edDel").addEventListener("click",()=>{const b=$("edDel");
   if(Date.now()-delArm>4000){delArm=Date.now();b.textContent="Tap again to delete";setTimeout(()=>{b.innerHTML=DELH},4000);return}
   delArm=0;b.innerHTML=DELH;const k=D.kp[cur];D.kp.splice(cur,1);edKeep=true;ed.close();save();render();toast("Keypad "+k.n+" deleted")});
-$("edDup").addEventListener("click",()=>{const k=clone(D.kp[cur]);delete k.ok;delete k.hid;delete k.hpos;delete k.sent;delete k.note;k.n=nextN();D.kp.splice(cur+1,0,k);save();render();openEd(cur+1);toast("Copied as keypad "+k.n)});
+$("edDup").addEventListener("click",()=>{const k=clone(D.kp[cur]);delete k.ok;delete k.hid;delete k.hpos;delete k.sent;delete k.note;delete k.bn;k.n=nextN();D.kp.splice(cur+1,0,k);save();render();openEd(cur+1);toast("Copied as keypad "+k.n)});
 $("edCancel").addEventListener("click",()=>ed.close("cancel"));
 ed.addEventListener("close",()=>{
   if(cur>=0&&edSnap&&!edKeep&&ed.returnValue!=="done"&&JSON.stringify(D.kp[cur])!==JSON.stringify(edSnap)){D.kp[cur]=edSnap;save();render();toast("Changes canceled")}
@@ -479,7 +487,7 @@ function track(ev){if(!KP_API||MODE!=="client"||!D.id||!EMAIL)return;clearTimeou
 function chgSummary(){const L=[];
   D.kp.forEach(k=>{const c=kpChg(k);if(!c.any)return;const h="Keypad "+k.n+(k.loc?" ("+T(k.loc)+")":"")+": ",x=[];
     if(c.isNew)x.push("new keypad");if(c.btns.length)x.push(c.btns.map(i=>"button "+(i+1)+" "+(T(k.sent.l[i])||"(blank)")+" -> "+(T(k.labels[i])||"(blank)")).join(", "));
-    if(c.type)x.push("type changed to "+typeName(k));if(c.where)x.push("location changed");if(c.note)x.push("note: "+c.note);L.push(h+x.join("; "))});
+    if(c.type)x.push("type changed to "+typeName(k));if(c.where)x.push("location changed");if(c.note)x.push("note: "+c.note);c.bn.forEach(i=>x.push("note on "+bnName(k,i)+": "+bnOf(k,i)));L.push(h+x.join("; "))});
   gone().forEach(g=>L.push("Keypad "+g.n+(g.loc?" ("+g.loc+")":"")+": removed"));
   if(!L.length)return"";let t="\nWhat changed:\n- "+L.join("\n- ")+"\n";if(t.length>1500)t=t.slice(0,1480)+"…\n(more in the link)\n";return t}
 async function openSend(approved){
@@ -510,8 +518,8 @@ async function copy(t,what){try{await navigator.clipboard.writeText(t);toast((wh
 // ---------- CSV, print, reset ----------
 $("csvBtn").addEventListener("click",()=>{
   const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
-  const rows=[["Keypad","Floor","Location","Layout",...Array.from({length:9},(_,i)=>"Button "+(i+1)),"Finish (if different)","Approved","Note"]];
-  D.kp.forEach(k=>rows.push([k.n,k.floor,k.loc,gangsOf(k)?gangsOf(k).map(t=>t[2]).join(" + "):typeOf(k)?typeOf(k)[2]:layName(k.cols),...Array.from({length:9},(_,i)=>k.labels[i]||""),k.finish&&finOk(grpOf(k),k.finish)?finName(k.finish,grpOf(k)):"",k.ok?"Yes":"",T(k.note)]));
+  const rows=[["Keypad","Floor","Location","Layout",...Array.from({length:9},(_,i)=>"Button "+(i+1)),"Finish (if different)","Approved","Note","Button notes"]];
+  D.kp.forEach(k=>rows.push([k.n,k.floor,k.loc,gangsOf(k)?gangsOf(k).map(t=>t[2]).join(" + "):typeOf(k)?typeOf(k)[2]:layName(k.cols),...Array.from({length:9},(_,i)=>k.labels[i]||""),k.finish&&finOk(grpOf(k),k.finish)?finName(k.finish,grpOf(k)):"",k.ok?"Yes":"",T(k.note),bnList(k).map(([i,v])=>(T(k.labels[i])||"Button "+(i+1))+": "+v).join(" | ")]));
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"}));
   a.download=(D.title||"keypads").replace(/[^\w -]/g,"")+" keypads.csv";document.body.appendChild(a);a.click();a.remove();
 });
@@ -521,7 +529,7 @@ function keFile(){const parts=k=>{const p=String(k.loc||"").split(/\s+·\s+/);re
   return {kind:"keypad import",version:1,job:D.title.trim()||"Keypads",made:new Date().toISOString(),made_by:"Keypads site "+VERSION,
     keypads:D.kp.map(k=>{const [room,name]=parts(k),hp=Array.isArray(k.hpos)&&k.hpos.length===k.labels.length?k.hpos:null;
       return {hid:k.hid||"",n:String(k.n),floor:k.floor||"",loc:k.loc||"",room,name,note:T(k.note),type:typeName(k),approved:!!k.ok,
-        buttons:k.labels.map((t,i)=>({pos:hp?hp[i]:i+1,text:String(t||"")}))}})}}
+        buttons:k.labels.map((t,i)=>({pos:hp?hp[i]:i+1,text:String(t||""),...(bnOf(k,i)?{note:bnOf(k,i)}:{})}))}})}}
 if($("keBtn"))$("keBtn").addEventListener("click",()=>{if(!D.kp.length){toast("There are no keypads to export yet.",1);return}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(keFile(),null,1)],{type:"application/json"}));
   a.download=(D.title.trim()||"Keypads").replace(/[^\w -]/g,"")+" keypads for Keypad Editor.json";document.body.appendChild(a);a.click();a.remove();
@@ -634,7 +642,7 @@ function drawRows(){if(!ROWS)return;const q=$("pSearch").value.trim().toLowerCas
   `<table class="ptab"><thead><tr><th>Project</th><th class="hs">Keypads</th><th>Status</th><th class="hs">Last activity</th><th></th></tr></thead><tbody>${rs.map(r=>`<tr data-id="${esc(r.id)}"><td class="pn"><b>${esc(r.title||"Untitled")}</b><small>${esc(r.client)}</small></td><td class="hs">${esc(r.keypads)}<small>${esc(r.types)}${r.finish?" · "+esc(r.finish):""}</small></td><td><span class="pst ${stCls(r.status)}">${esc(r.status||"Link sent")}</span>${r.approved?`<small>${esc(r.approved)} approved</small>`:""}</td><td class="hs">${esc(when(r.last))}</td><td><div class="pact"><button type="button" class="btnx primary" data-act="open">Open</button><button type="button" class="btnx" data-act="copy">Copy link</button><button type="button" class="btnx" data-act="job">${jobOf(r)==="Open"?"Close job":"Reopen"}</button><button type="button" class="btnx danger" data-act="rm" aria-label="Remove from list">${rmArm===r.id?"Tap to remove":"Remove"}</button></div></td></tr>`).join("")}</tbody></table>`}
 // links made before change marks (11-18-26A) carry no "sent": what was sent is the link the team made, so compare the client's latest with it (Jeff, Nov 24)
 function markFromOrig(p,p0){const by=new Map(p0.kp.map(k=>[T(k.n),k]));
-  p.kp.forEach(k=>{if(k.sent)return;const o=by.get(T(k.n));if(o)k.sent={l:o.labels.slice(),ty:typeName(o),loc:o.loc||"",floor:o.floor||"",note:o.note||""}});
+  p.kp.forEach(k=>{if(k.sent)return;const o=by.get(T(k.n));if(o)k.sent={l:o.labels.slice(),ty:typeName(o),loc:o.loc||"",floor:o.floor||"",note:o.note||"",bn:o.labels.map((l,i)=>bnOf(o,i))}});
   if(!p.sent)p.sent=p0.kp.map(k=>({n:String(k.n),loc:k.loc||""}))}
 function loadIntoBuilder(p,email,id){const s0=p.st||{};
   D={id:p.id||id||"",title:p.title||"",replyTo:SALES,rev:p.rev||0,kp:p.kp,sent:p.sent||null};
@@ -740,7 +748,7 @@ How it works:
 
 1. Open the link below and enter this email address (${B.client}).
 2. Tap any keypad to change a button name. The page tells you if a name is too long to engrave.
-3. Use the note box on a keypad for anything else, like what a button should control or a programming change.
+3. Tap “+ Add a note” under a button to tell us what it should control, or use the note box at the bottom of a keypad for anything else.
 4. Tap the ✓ on each keypad when it looks right.
 5. When you’re done, tap “Send changes” to send everything back to us.
 

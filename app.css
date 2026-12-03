@@ -417,3 +417,10 @@ body.plv .top .actions,body.plv #subline{display:none}
 .kp.cpshot{position:fixed;left:-10000px;top:0;border:0;background:transparent;box-shadow:none;padding:0;margin:0;width:auto}
 .kp.cpshot .wallbox{background:transparent;box-shadow:none;padding:6px;width:auto;display:inline-flex;border-radius:0}
 .kp.cpshot .wallbox::after{display:none}
+
+/* a note on each button (12-02-26A) */
+.bl .bnw{grid-column:-2 / -1;margin:0 0 2px}
+.bnl{justify-self:start;background:none;border:0;padding:2px 0;color:var(--accent);font:inherit;font-size:13px!important;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.bnf{display:none;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.bnw.on .bnl{display:none}.bnw.on .bnf{display:flex}
+.bni{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);resize:vertical;min-height:52px;line-height:1.3}
