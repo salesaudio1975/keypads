@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="12-04-26A";   // shown at the bottom of every page; bump with each release
+const VERSION="12-04-26B";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -191,7 +191,7 @@ function notesPanel(){if(MODE!=="builder"||PLAIN())return"";const ns=allNotes();
   const show=ns.filter(n=>NF==="all"||(NF==="open"&&!n.done)||(NF==="new"&&n.isNew)||(NF==="done"&&n.done)).sort((a,b)=>(b.isNew-a.isNew)||(a.done-b.done));
   const nm={open:"Open",new:"New",done:"Done",all:"All"};
   return `<div class="npanel"><h3><span>Client notes</span>${cnt.new?`<span class="nnew">${cnt.new} new</span>`:""}<span class="nseg" role="group" aria-label="Show notes">${Object.keys(nm).map(f=>`<button type="button" data-nf="${f}" aria-pressed="${NF===f}">${nm[f]}${f==="all"?"":" ("+cnt[f]+")"}</button>`).join("")}</span></h3>${show.length?show.map(n=>`<div class="nrow${n.done?" done":""}"><button type="button" class="nk" data-nopen="${n.ki}">Keypad ${esc(n.k.n)}<small>${esc(String(n.k.loc||"").split("·")[0].trim())}</small></button><span class="nt">${n.isNew?'<span class="nnew">NEW</span>':""}<b>${esc(n.what)}:</b> ${esc(n.t)}</span><span class="nact">${nBtns(n.ki,n.i,n.done)}</span></div>`).join(""):`<p class="nempty">${NF==="new"?"No new notes.":NF==="done"?"No notes marked done yet.":"Every note is done."}</p>`}</div>`}
-function render(){applyClr();
+function render(){applyClr();nBadge();
   document.body.classList.toggle("cvclean",PLAIN());
   const name=D.title||(MODE==="builder"?"New project":"Your");
   if(!document.body.classList.contains("plv")){$("title").textContent=name+" keypads";document.title=name+" keypads"}
@@ -498,7 +498,7 @@ async function open_(token,email){
   return JSON.parse(new TextDecoder().decode(data));
 }
 const siteBase=()=>new URL("./",location.href).href;
-async function makeLink(email){return siteBase()+"#e="+await seal({v:1,id:D.id,title:D.title,replyTo:D.replyTo,rev:D.rev,kp:D.kp,sent:D.sent||null,st:{...pickSt(),finish:MODE==="builder"?st.finish:PF,fx:MODE==="builder"?{...st.fx}:{...PFX}}},email)}
+async function makeLink(email){return siteBase()+"#e="+await seal({v:1,id:D.id,title:D.title,replyTo:D.replyTo,rev:D.rev,kp:D.kp,sent:D.sent||null,ns:D.ns||[],st:{...pickSt(),finish:MODE==="builder"?st.finish:PF,fx:MODE==="builder"?{...st.fx}:{...PFX}}},email)}
 
 // ---------- send changes (client) ----------
 const sd=$("sd");
@@ -511,9 +511,9 @@ const okCount=()=>D.kp.filter(k=>k.ok).length+" of "+D.kp.length;
 // client page: tell the list what's happening; "edit" waits until they pause
 function track(ev){if(!KP_API||MODE!=="client"||!D.id||!EMAIL)return;clearTimeout(trackT);
   const go=async()=>{try{const all=D.kp.length&&D.kp.every(k=>k.ok);
-    const status=ev==="open"?"":ev==="send"?(all?"Approved, emailed":"Changes emailed"):(all?"Approved":"Client editing");
+    const status=ev==="open"?"":ev==="send"?(all?"Approved, emailed":"Changes emailed"):ev==="notes"?"Notes emailed":(all?"Approved":"Client editing");
     const cs=D.kp.map(kpChg),gn=gone();
-    await api({a:"client",id:D.id,ev,status,approved:okCount(),link:ev==="open"?"":await makeLink(EMAIL),...(ev==="open"?{}:{edited:cs.filter(c=>c.isNew||c.btns.length||c.type||c.where).length+gn.length,notes:cs.reduce((a,c)=>a+(c.note?1:0)+c.bn.length,0),what:chgSummary().replace(/^\s*What changed:\s*/,"").trim()})},ev==="send")}catch(e){}};
+    await api({a:"client",id:D.id,ev,status,approved:okCount(),link:ev==="open"?"":await makeLink(EMAIL),...(ev==="open"?{}:{edited:cs.filter(c=>c.isNew||c.btns.length||c.type||c.where).length+gn.length,notes:cs.reduce((a,c)=>a+(c.note?1:0)+c.bn.length,0),what:chgSummary().replace(/^\s*What changed:\s*/,"").trim()})},ev==="send"||ev==="notes")}catch(e){}};
   if(ev==="edit")trackT=setTimeout(go,6000);else go()}
 // the changes and notes, written out for the email (a link alone doesn't say what changed)
 function chgSummary(){const L=[];
@@ -522,10 +522,17 @@ function chgSummary(){const L=[];
     if(c.type)x.push("type changed to "+typeName(k));if(c.where)x.push("location changed");if(c.note)x.push("note: "+c.note);c.bn.forEach(i=>x.push("note on "+bnName(k,i)+": "+bnOf(k,i)));L.push(h+x.join("; "))});
   gone().forEach(g=>L.push("Keypad "+g.n+(g.loc?" ("+g.loc+")":"")+": removed"));
   if(!L.length)return"";let t="\nWhat changed:\n- "+L.join("\n- ")+"\n";if(t.length>1500)t=t.slice(0,1480)+"…\n(more in the link)\n";return t}
-async function openSend(approved){
-  $("sdTitle").textContent=approved?"All keypads approved":"Send your changes";
-  $("sdText").textContent=approved?"Thank you! Every keypad is approved. Tap below to email your approval to Audio Breakthroughs, so we can order the engraving.":"This makes a link that opens the keypads exactly as you have them now. It opens with the same email as before.";
-  $("sdMail").textContent=approved?"Email approval to Audio Breakthroughs":"Email changes";
+// the client's own notes (new since the link was sent); D.ns remembers which were already emailed
+function myNotes(){const ns=D.ns||[],out=[];D.kp.forEach(k=>{const c=kpChg(k);if(c.note)out.push({k,i:-1,t:c.note});c.bn.forEach(i=>out.push({k,i,t:bnOf(k,i)}))});
+  out.forEach(n=>n.sent=ns.includes(nSig(n.k,n.i,n.t)));return out}
+const noteLines=ns=>ns.map(n=>"Keypad "+n.k.n+(n.k.loc?" ("+T(n.k.loc)+")":"")+(n.i<0?"":", "+bnName(n.k,n.i))+": "+n.t);
+function markNotesSent(){D.ns=myNotes().map(n=>nSig(n.k,n.i,n.t));save();render()}
+function nBadge(){const b=$("sendNotes");if(!b)return;const ns=MODE==="client"?myNotes():[],u=ns.filter(n=>!n.sent).length;
+  b.hidden=!ns.length;$("nCnt").textContent=u||"";$("nCnt").hidden=!u;b.title=u?u+" note"+(u>1?"s":"")+" not sent yet":"All your notes have been sent"}
+async function openSend(approved,notesOnly){
+  $("sdTitle").textContent=notesOnly?"Send your notes":approved?"All keypads approved":"Send your changes";
+  $("sdText").textContent=notesOnly?"This sends just your notes now. You can keep changing button names and send those whenever you are ready.":approved?"Thank you! Every keypad is approved. Tap below to email your approval to Audio Breakthroughs, so we can order the engraving.":"This makes a link that opens the keypads exactly as you have them now. It opens with the same email as before.";
+  $("sdMail").textContent=notesOnly?"Email notes":approved?"Email approval to Audio Breakthroughs":"Email changes";$("sdPrev").textContent="";
   $("sdMail").removeAttribute("href");if(!sd.open){if(sd.showModal)sd.showModal();else sd.setAttribute("open","")}
   D.rev=Date.now();save();
   const url=await makeLink(EMAIL);
@@ -535,14 +542,17 @@ async function openSend(approved){
   const own=D.kp.filter(k=>k.finish&&finOk(grpOf(k),k.finish)).map(k=>"Keypad "+k.n+": "+finName(k.finish,grpOf(k)));
   const ok=D.kp.filter(k=>k.ok).map(k=>k.n),all=ok.length===D.kp.length&&ok.length>0;
   const okTxt=all?"All "+ok.length+" keypads approved. ":ok.length?"Approved: keypad"+(ok.length>1?"s ":" ")+ok.join(", ")+" ("+ok.length+" of "+D.kp.length+"). ":"";
-  const subj=(D.title||"Project")+(approved||all?" keypads approved":" keypad changes");
-  const body=(approved?"I approve all "+ok.length+" keypads for "+(D.title||"this project")+" as shown in this link (finish: "+fn+(own.length?"; different finish on "+own.join(", "):"")+"). Open it with the same email as before:\n\n"+url+"\n"
+  const all_=myNotes(),un=all_.filter(n=>!n.sent),nl=noteLines(un.length?un:all_);
+  const subj=(D.title||"Project")+(notesOnly?" keypad notes":approved||all?" keypads approved":" keypad changes");
+  const body=notesOnly?"Here are my notes on the keypads for "+(D.title||"this project")+":\n\n- "+nl.join("\n- ")+"\n\nEverything I have so far is in this link (same email as before):\n"+url+"\n"+(EMAIL?"\nFrom: "+EMAIL+"\n":""):(approved?"I approve all "+ok.length+" keypads for "+(D.title||"this project")+" as shown in this link (finish: "+fn+(own.length?"; different finish on "+own.join(", "):"")+"). Open it with the same email as before:\n\n"+url+"\n"
     :okTxt+"Here are my keypad changes (finish: "+fn+(own.length?"; different finish on "+own.join(", "):"")+"). Open this link and use the same email as before:\n\n"+url+"\n")+chgSummary()+(EMAIL?"\nFrom: "+EMAIL+"\n":"");
   $("sdMail").href="mailto:"+SALES+"?subject="+encodeURIComponent(subj)+"&body="+encodeURIComponent(body);
   $("sdCopy").onclick=()=>copy(url);
-  $("sdMail").onclick=()=>track("send");
+  $("sdPrev").textContent="To: Audio Breakthroughs\nSubject: "+subj+"\n\n"+body.split(url).join("(link)").trim();
+  $("sdMail").onclick=()=>{markNotesSent();track(notesOnly?"notes":"send")};
 }
 $("sendBtn").addEventListener("click",()=>openSend(false));
+$("sendNotes").addEventListener("click",()=>openSend(false,true));
 // the moment every keypad is approved, offer the approval email (client only)
 function maybeApproved(wasAll){const all=D.kp.length&&D.kp.every(k=>k.ok);if(MODE==="client"&&all&&!wasAll)setTimeout(()=>openSend(true),350)}
 async function copy(t,what){try{await navigator.clipboard.writeText(t);toast((what||"Link")+" copied")}catch(e){window.prompt("Copy this:",t)}}
@@ -614,7 +624,7 @@ function useProject(p,email){
   EMAIL=normEmail(email);
   const emails=ls.get("kp:emails")||[];if(!emails.includes(EMAIL)){emails.unshift(EMAIL);ls.set("kp:emails",emails.slice(0,10))}
   ls.set("kp:lastLink",location.hash);
-  ORIG={d:{id:p.id,title:p.title,replyTo:p.replyTo||"",rev:p.rev||0,kp:p.kp,sent:p.sent||null},st:p.st||{}};
+  ORIG={d:{id:p.id,title:p.title,replyTo:p.replyTo||"",rev:p.rev||0,kp:p.kp,sent:p.sent||null,ns:Array.isArray(p.ns)?p.ns:[]},st:p.st||{}};
   PF=FIN.some(f=>f[0]===(p.st||{}).finish)?p.st.finish:"nickel";ORIG.pf=PF;PFX=fixFx((p.st||{}).fx);ORIG.pfx={...PFX};
   const local=ls.get("kp:"+p.id);
   if(local&&validKp(local.d&&local.d.kp)&&(local.rev||0)>=(p.rev||0)){D=local.d;Object.assign(st,local.st||{});if(FIN.some(f=>f[0]===local.pf))PF=local.pf;if(local.pfx)PFX=fixFx(local.pfx)}
@@ -749,7 +759,7 @@ function bSum(){const e=$("bSum");if(!e)return;const n=D.kp.length;
 function startBuilder(){
   const s=ls.get("kpBuilder");
   if(s&&s.d&&validKp(s.d.kp)){D=s.d;Object.assign(st,s.st||{});Object.assign(B,s.b||{})}
-  $("sendBtn").hidden=true;$("resetBtn").textContent="Start new project";
+  $("sendBtn").hidden=true;$("sendNotes").hidden=true;$("resetBtn").textContent="Start new project";
   $("builder").innerHTML=$("builderTpl").innerHTML;
   builderFill();
   // "+ Start new project" in setup and "Clear / new project" at the top: tap twice to wipe the name, email and keypads
