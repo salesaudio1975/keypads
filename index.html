@@ -8,7 +8,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <title>Keypads</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="app.css?v=20261204a">
+<link rel="stylesheet" href="app.css?v=20261204b">
 </head>
 <body data-mode="client">
 <div class="wrap"><div class="gate" id="gate" hidden>
@@ -32,6 +32,7 @@
     </div>
     <div class="actions">
       <button type="button" class="btnx" id="addBtn">+ Add keypad</button>
+      <button type="button" class="btnx" id="sendNotes" hidden>💬 Send notes <span class="cntb" id="nCnt" hidden></span></button>
       <button type="button" class="btnx primary" id="sendBtn">Send changes</button>
     </div>
   </div>
@@ -76,6 +77,7 @@
   <h3 id="sdTitle">Send your changes</h3>
   <p style="margin:0;line-height:1.5" id="sdText">This makes a link that opens the keypads exactly as you have them now. It opens with the same email as before.</p>
   <div id="sdWarn"></div>
+  <div class="sdprev"><span>Email preview</span><pre id="sdPrev"></pre></div>
   <div class="actions">
     <a class="btnx primary" id="sdMail" href="#" style="text-decoration:none">Email changes</a>
     <button type="button" class="btnx" id="sdCopy">Copy link</button>
@@ -95,6 +97,6 @@
   <div class="dfoot"><span></span><div class="r"><button type="submit" class="btnx primary">Got it</button></div></div>
 </form></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="app.js?v=20261204a"></script>
+<script src="app.js?v=20261204b"></script>
 </body>
 </html>
