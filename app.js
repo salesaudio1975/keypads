@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="12-02-26C";   // shown at the bottom of every page; bump with each release
+const VERSION="12-04-26A";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -512,7 +512,8 @@ const okCount=()=>D.kp.filter(k=>k.ok).length+" of "+D.kp.length;
 function track(ev){if(!KP_API||MODE!=="client"||!D.id||!EMAIL)return;clearTimeout(trackT);
   const go=async()=>{try{const all=D.kp.length&&D.kp.every(k=>k.ok);
     const status=ev==="open"?"":ev==="send"?(all?"Approved, emailed":"Changes emailed"):(all?"Approved":"Client editing");
-    await api({a:"client",id:D.id,ev,status,approved:okCount(),link:ev==="open"?"":await makeLink(EMAIL)},ev==="send")}catch(e){}};
+    const cs=D.kp.map(kpChg),gn=gone();
+    await api({a:"client",id:D.id,ev,status,approved:okCount(),link:ev==="open"?"":await makeLink(EMAIL),...(ev==="open"?{}:{edited:cs.filter(c=>c.isNew||c.btns.length||c.type||c.where).length+gn.length,notes:cs.reduce((a,c)=>a+(c.note?1:0)+c.bn.length,0),what:chgSummary().replace(/^\s*What changed:\s*/,"").trim()})},ev==="send")}catch(e){}};
   if(ev==="edit")trackT=setTimeout(go,6000);else go()}
 // the changes and notes, written out for the email (a link alone doesn't say what changed)
 function chgSummary(){const L=[];
