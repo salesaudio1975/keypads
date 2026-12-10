@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="12-04-26B";   // shown at the bottom of every page; bump with each release
+const VERSION="12-10-26A";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -209,7 +209,7 @@ function render(){applyClr();nBadge();
       const lp=String(k.loc||"").split("·").map(x=>x.trim()).filter(Boolean),room=lp[0]||"No location yet",spot=lp.slice(1).join(" · ")||(f==="No floor"?"":/basement|floor|level|attic|roof|garage|cellar|apartment|apt\b|unit|suite|penthouse|residence|building|wing|house/i.test(f)?f:f+" floor");
       return `<div class="kp card${k.ok?" ok":""}${p.bad.length?" toolong":""}${cg.any&&!PLAIN()?" changed":""}" tabindex="0" role="button" data-i="${i}" aria-label="${k.ok?"Keypad "+esc(k.n)+", "+esc(room)+", approved":"Edit keypad "+esc(k.n)+", "+esc(room)}"><div class="khead"><span class="num${String(k.n).length>3?" long":""}">${esc(k.n)}</span><div class="kt"><b class="room">${esc(room)}</b>${spot?`<span class="spot">${esc(spot)}</span>`:""}</div>${MODE==="builder"?`<button type="button" class="cpb" data-cp="${i}" title="Copy a picture of this keypad to paste into a drawing" aria-label="Copy a picture of keypad ${esc(k.n)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>`:""}<button type="button" class="okb" data-ok="${i}" aria-pressed="${!!k.ok}" title="${k.ok?"Approved. Tap to unlock":"Approve and lock this keypad"}" aria-label="${k.ok?"Unlock keypad "+esc(k.n):"Approve keypad "+esc(k.n)}">✓</button></div>${p.bad.length?`<div class="strip">⚠ Name${p.bad.length>1?"s":""} too long: <b>${p.bad.map(x=>esc(x.trim())).join(", ")}</b><span>Tap to fix</span></div>`:""}${ct&&!PLAIN()?`<div class="chgstrip">✎ ${ct}</div>`:""}${T(k.note)&&!PLAIN()?(d=>`<div class="notestrip${d?" isdone":""}">${MODE==="builder"?`<span class="nx">${nBtns(i,-1,d)}</span>`:""}${MODE==="builder"&&cg.note&&!d?'<span class="nnew">NEW</span> ':""}<b>Note:</b> <span class="ntx">${esc(T(k.note))}</span></div>`)(isDone(k,-1)):""}${!PLAIN()?bnList(k).map(([bi,v])=>(d=>`<div class="notestrip bnstrip${cg.bn.includes(bi)&&!d?" new":""}${d?" isdone":""}">${MODE==="builder"?`<span class="nx">${nBtns(i,bi,d)}</span>`:""}${MODE==="builder"&&cg.bn.includes(bi)&&!d?'<span class="nnew">NEW</span> ':""}<b>Note on ${esc(bnName(k,bi))}:</b> <span class="ntx">${esc(v)}</span></div>`)(isDone(k,bi))).join(""):""}<div class="wallbox ${wallCls(k)}">${p.html}</div><div class="cap">${(()=>{const g=grpOf(k),v=kFin(k),fc=(finList(g).find(x=>x[0]===v)||[0,v,"#ccc"])[2];return `<small class="fin${own?" own":""}"><i class="sw" style="background:${fc}"></i>${esc(finName(v,g)+codeOf(g,v))}${own?" (own finish)":MODE==="client"&&v!==projFin(g)?" (previewing)":""}</small>`})()}<div class="kfoot"><span class="tag">${esc(tagOf(k))}</span>${k.ok?`<span class="appr">✓ Approved</span>`:`<span class="edit">${p.bad.length?"Tap to fix":"Tap to edit"}</span>`}</div></div></div>`}).join("")}</div></section>`;
   }).join("")||`<p class="hint">No keypads yet. Tap “+ Add keypad”${MODE==="builder"?", or paste them from the Google Sheet above":""}.</p>`;
-  updSum();
+  updSum();selDraw();
 }
 function segItems(id,items,key,obj=st,after){
   const el=$(id);
@@ -756,10 +756,50 @@ function builderFill(){
 }
 function bSum(){const e=$("bSum");if(!e)return;const n=D.kp.length;
   e.textContent=[D.title.trim()||"No name yet",B.client||"no client email",n?n+" keypad"+(n===1?"":"s"):"no keypads"].join(" · ")}
+
+// ---------- change the finish on many keypads at once (team page; Jeff, Dec 10: "how can I change the keypad color quickly for numerous rooms") ----------
+let SEL=null,selUndo=null,selMsg="";   // SEL: picked keypad indexes while selecting
+const roomOf=k=>String(k.loc||"").split("·")[0].replace(/\s*\(.*\)\s*$/,"").trim().toLowerCase();
+function selMode(on){SEL=on?new Set():null;selUndo=null;selMsg="";document.body.classList.toggle("selon",!!SEL);const b=$("selBtn");if(b){b.setAttribute("aria-pressed",String(!!SEL));b.textContent=SEL?"✓ Done selecting":"☑ Select keypads"}render()}
+function selPick(i){if(!SEL)return;SEL.has(i)?SEL.delete(i):SEL.add(i);selMsg="";selUndo=null;selDraw()}
+function selDraw(){let bar=$("selBar");
+  if(!SEL){if(bar)bar.remove();return}
+  document.querySelectorAll("#out .kp.card").forEach(c=>c.classList.toggle("pick",SEL.has(+c.dataset.i)));
+  document.querySelectorAll("#out section.floor").forEach(s=>{const c=s.querySelector(".kp.card");if(!c||s.querySelector(".selfl"))return;const f=D.kp[+c.dataset.i].floor||"No floor";
+    s.querySelector("h2 span").insertAdjacentHTML("beforeend",` <button type="button" class="selfl" data-self="${esc(f)}">Select floor</button>`)});
+  if(!bar){bar=document.createElement("div");bar.id="selBar";bar.className="selbar";document.body.appendChild(bar)}
+  const ks=[...SEL].filter(i=>D.kp[i]).map(i=>D.kp[i]),n=ks.length,gs=[...new Set(ks.map(grpOf))];
+  if(selMsg){bar.innerHTML=`<b>✓ ${esc(selMsg)}</b><span class="sp"></span>${selUndo?'<button type="button" data-sa="undo">Undo</button>':""}<button type="button" data-sa="more">Pick more</button><button type="button" class="pr" data-sa="done">Done</button>`;return}
+  const sels=gs.map(g=>{const own=[...new Set(ks.filter(k=>grpOf(k)===g).map(k=>kFin(k)))],cur=own.length===1?own[0]:"";
+    return `<label class="selfin">${gs.length>1?esc(FAMS[g].n)+" ":""}Finish <select data-sg="${g}"><option value=""${cur?"":" selected"}>${own.length>1?"Pick a finish…":"Project finish ("+esc(finName(curFin(g),g))+")"}</option>${finList(g).map(([v,l])=>`<option value="${v}"${v===cur?" selected":""}>${esc(l+codeOf(g,v))}</option>`).join("")}</select></label>`}).join("");
+  bar.innerHTML=`<b>${n?n+" keypad"+(n===1?"":"s")+" selected":"Tap keypads to select them"}</b><span class="sp"></span>${n?sels+`<button type="button" class="pr" data-sa="apply">Apply to ${n}</button>`:""}<button type="button" data-sa="done">Done</button>
+    <div class="rm">Quick pick: <button type="button" data-sa="room"${n?"":" disabled"}>Same room as selected</button><input type="search" id="selQ" placeholder="Room name, e.g. bath" aria-label="Select keypads by room name"><button type="button" data-sa="find">Select matching</button><button type="button" data-sa="all">Select all</button><button type="button" data-sa="none">Clear</button></div>`}
+function selAct(a){const ks=()=>[...SEL].filter(i=>D.kp[i]);
+  if(a==="done"){selMode(false);return}
+  if(a==="more"){selMsg="";selUndo=null;selDraw();return}
+  if(a==="all"){D.kp.forEach((k,i)=>SEL.add(i))}
+  else if(a==="none"){SEL.clear()}
+  else if(a==="room"){const rs=new Set(ks().map(i=>roomOf(D.kp[i])));D.kp.forEach((k,i)=>{if(rs.has(roomOf(k)))SEL.add(i)})}
+  else if(a==="find"){const q=T($("selQ").value).toLowerCase();if(!q)return;let c=0;D.kp.forEach((k,i)=>{if(String(k.loc||"").toLowerCase().includes(q)||String(k.floor||"").toLowerCase().includes(q)){SEL.add(i);c++}});if(!c){toast("No keypad locations have “"+q+"”",1);return}}
+  else if(a==="undo"&&selUndo){selUndo.forEach(([i,f])=>{if(!D.kp[i])return;if(f)D.kp[i].finish=f;else delete D.kp[i].finish});selUndo=null;selMsg="";save();render();toast("Finishes put back");return}
+  else if(a==="apply"){const pick={};document.querySelectorAll("#selBar select[data-sg]").forEach(s=>pick[s.dataset.sg]=s.value);
+    const own=[...new Set(ks().map(i=>kFin(D.kp[i])))];
+    selUndo=ks().map(i=>[i,D.kp[i].finish||""]);let names=[];
+    ks().forEach(i=>{const k=D.kp[i],g=grpOf(k),v=pick[g];if(v===undefined)return;if(!v&&own.length>1)return;if(!v||v===curFin(g))delete k.finish;else k.finish=v});
+    for(const g in pick)names.push(pick[g]?finName(pick[g],g):"the project finish");
+    selMsg=ks().length+" keypad"+(ks().length===1?"":"s")+" set to "+names.join(" / ");save();render();return}
+  selMsg="";selDraw()}
+document.addEventListener("click",e=>{if(!SEL)return;
+  const sa=e.target.closest("#selBar [data-sa]");if(sa){selAct(sa.dataset.sa);return}
+  const fl=e.target.closest("[data-self]");if(fl){e.stopPropagation();e.preventDefault();const f=fl.dataset.self,is=D.kp.map((k,i)=>[k,i]).filter(([k])=>(k.floor||"No floor")===f).map(x=>x[1]),all=is.every(i=>SEL.has(i));is.forEach(i=>all?SEL.delete(i):SEL.add(i));selMsg="";selDraw();return}
+  const c=e.target.closest("#out .kp.card");if(c){e.stopPropagation();e.preventDefault();selPick(+c.dataset.i)}},true);
+document.addEventListener("keydown",e=>{if(!SEL)return;if(e.key==="Escape"&&!document.querySelector("dialog[open]")){selMode(false);return}
+  if(e.target.id==="selQ"&&e.key==="Enter"){e.preventDefault();selAct("find");return}
+  const c=e.target.closest&&e.target.closest("#out .kp.card");if(c&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();selPick(+c.dataset.i)}},true);
 function startBuilder(){
   const s=ls.get("kpBuilder");
   if(s&&s.d&&validKp(s.d.kp)){D=s.d;Object.assign(st,s.st||{});Object.assign(B,s.b||{})}
-  $("sendBtn").hidden=true;$("sendNotes").hidden=true;$("resetBtn").textContent="Start new project";
+  $("sendBtn").hidden=true;$("sendNotes").hidden=true;if(!$("selBtn")){$("addBtn").insertAdjacentHTML("afterend",'<button type="button" class="btnx" id="selBtn" aria-pressed="false" title="Pick several keypads and change their finish at once">☑ Select keypads</button>');$("selBtn").addEventListener("click",()=>selMode(!SEL))}$("resetBtn").textContent="Start new project";
   $("builder").innerHTML=$("builderTpl").innerHTML;
   builderFill();
   // "+ Start new project" in setup and "Clear / new project" at the top: tap twice to wipe the name, email and keypads
