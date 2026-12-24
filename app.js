@@ -2,7 +2,7 @@
 // index.html = client view (unlock with email, edit, send changes). projects.html = the team page (projects list + make a project link; new.html forwards there).
 "use strict";
 const MODE=document.body.dataset.mode||"client";
-const VERSION="12-23-26B";   // shown at the bottom of every page; bump with each release
+const VERSION="12-24-26A";   // shown at the bottom of every page; bump with each release
 const FIN=[["agedbrass","Aged Brass","#6e5b3b"],["agedbronze","Aged Bronze","#4a3f33"],["chrome","Bright Chrome","#dfe0e1"],["brushedbrass","Brushed Brass","#ad9662"],["graphite","Graphite","#33322f"],["matteblack","Matte Black","#1f1f1f"],["nickel","Satin Nickel","#b4b1ad"],["brilliantwhite","Brilliant White","#e3e1db"],["champagne","Champagne","#bcb7a2"],["archwhite","Architectural White","#eae9e4"],["snowwhite","Snow White","#f0f0f0"]];
 // Other Lutron families. g = plate geometry in inches [W,H, keys X,Y,W,H, gap, raise/lower row] (from the Keypad Editor)
 const FAMS={alisse:{n:"Alisse",fg:"alisse"},
@@ -578,13 +578,18 @@ if($("keBtn"))$("keBtn").addEventListener("click",()=>{if(!D.kp.length){toast("T
   toast("Saved. In the Keypad Editor, open the .hw and press Import keypads.")});
 // myLutron's myProjects import, laid out like Jeff's Dec 23 Alisse export (Backfill Contrast column; Personalization ID is TBD until engraved in myLutron) (Jeff, Nov 25: "this won't import to mylutron").
 // Only Alisse keypads: other families are skipped. Engraving words can't go in through the file; each keypad is marked custom engraving.
-function mlRows(){const H=["Area","Name","Quantity","List Price","Product Type","Product","System","Backbox Shape","Columns","Button Layout","Faceplate Finish","Custom Engraving","Personalization ID","Backfill Contrast","Components"];
+// Components and backbox shape, picked when exporting (Jeff, Dec 24: "pick, keypad, keypad, base and Keypad, Base, Backbox. Also round or square backbox")
+const ML_COMP=["Keypad Only","Keypad, Base","Keypad, Base, Backbox"],ML_BOX=["Square Backbox","Round Backbox"];
+function mlOpt(){const o=ls.get("kp:mlOpt")||{};return {comp:ML_COMP.includes(o.comp)?o.comp:"Keypad, Base",box:ML_BOX.includes(o.box)?o.box:"Square Backbox"}}
+// list prices seen in Jeff's myLutron exports; any other mix is left blank for myLutron to fill
+const ML_PRICE={"Keypad Only|Square Backbox|1":"428.5","Keypad, Base|Square Backbox|1":"653","Keypad, Base|Square Backbox|2":"816.5","Keypad, Base, Backbox|Round Backbox|1":"674.42"};
+function mlRows(o){o=o||mlOpt();const H=["Area","Name","Quantity","List Price","Product Type","Product","System","Backbox Shape","Columns","Button Layout","Faceplate Finish","Custom Engraving","Personalization ID","Backfill Contrast","Components"];
   const fl=f=>{f=T(f);return /^(first|second|third|fourth|fifth|sixth|ground|main|lower|upper|top|1st|2nd|3rd|4th|5th|6th|\d+)$/i.test(f)?f+" Floor":f};
   const rows=[H],eng=[];let skip=0;
   D.kp.forEach(k=>{if(famOf(k)!=="alisse"||gangsOf(k)){skip++;return}
     const p=String(k.loc||"").split(/\s+·\s+/),room=p.length>1?p[0]:String(k.loc||""),name=(p.length>1?p.slice(1).join(" · "):String(k.loc||""))||("Keypad "+k.n);
     const area=[fl(k.floor),T(room)].filter(Boolean).join("\\")||"New Area 1",n=k.cols.length;
-    rows.push([area,name,"1",n===1?"653":n===2?"816.5":"","Alisse","Keypad","HomeWorks (QSX)","Square Backbox",n+"-Column",k.cols.join(", ")+" Button",finName(kFin(k),"alisse"),"Yes","TBD","Standard","Keypad, Base"]);eng.push(k)});
+    rows.push([area,name,"1",ML_PRICE[o.comp+"|"+o.box+"|"+n]||"","Alisse","Keypad","HomeWorks (QSX)",o.box,n+"-Column",k.cols.join(", ")+" Button",finName(kFin(k),"alisse"),"Yes","TBD","Standard",o.comp]);eng.push(k)});
   return {rows,skip,eng}}
 // the engraving words for the same keypads, in the CSV's order (Jeff, Dec 23: "it did not import the engravings to mylutron" ... "fix it for future"):
 // myLutron's import has no column for them, so this page lists them to type into myLutron's engraving screen
@@ -597,11 +602,22 @@ function mlEngPage(){const {rows,eng}=mlRows();const td=v=>"<td>"+esc(v||"")+"</
     "<table><tr><th>#</th><th>Area in myLutron</th><th>Layout</th>"+Array.from({length:mx},(_,j)=>"<th>Column "+(j+1)+"</th>").join("")+"</tr>"+body+"</table>"}
 if($("mlEngBtn"))$("mlEngBtn").addEventListener("click",()=>{const {rows,skip}=mlRows();if(rows.length<2){toast(skip?"Only Alisse keypads go to myLutron, and this project has none.":"There are no keypads to export yet.",1);return}
   const w=window.open(URL.createObjectURL(new Blob([mlEngPage()],{type:"text/html"})),"_blank");if(!w)toast("Your browser blocked the new tab. Allow pop-ups for this site and press it again.",1)});
+function mlAsk(){let d=$("mlDlg");if(!d){const r=(nm,v,c)=>'<label style="display:block;margin:4px 0"><input type="radio" name="'+nm+'" value="'+esc(v)+'"> '+esc(v)+'</label>';
+    document.body.insertAdjacentHTML("beforeend",'<dialog id="mlDlg" aria-labelledby="mlDlgT"><form method="dialog" class="dlg"><h3 id="mlDlgT">Export for myLutron</h3>'+
+      '<fieldset style="border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:0"><legend>What to order</legend>'+ML_COMP.map(v=>r("mlComp",v)).join("")+'</fieldset><fieldset style="border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:0"><legend>Backbox shape</legend>'+ML_BOX.map(v=>r("mlBox",v)).join("")+'</fieldset>'+
+      '<p class="small">Used for every Alisse keypad in this export. Prices are filled only where myLutron showed us one; the rest are left blank.</p>'+
+      '<div class="dfoot"><span></span><div class="r"><button value="cancel" class="btnx">Cancel</button> <button value="ok" id="mlGo" class="btnx primary">Save CSV</button></div></div></form></dialog>');
+    d=$("mlDlg");d.addEventListener("close",()=>{if(d.returnValue!=="ok")return;const g=nm=>(d.querySelector('input[name="'+nm+'"]:checked')||{}).value;
+      const o={comp:g("mlComp"),box:g("mlBox")};ls.set("kp:mlOpt",o);mlSave(mlOpt())})}
+  const o=mlOpt();d.querySelectorAll('input[name="mlComp"]').forEach(i=>i.checked=i.value===o.comp);d.querySelectorAll('input[name="mlBox"]').forEach(i=>i.checked=i.value===o.box);
+  d.returnValue="";if(d.showModal)d.showModal();else d.setAttribute("open","")}
 if($("mlBtn"))$("mlBtn").addEventListener("click",()=>{const {rows,skip}=mlRows();if(rows.length<2){toast(skip?"Only Alisse keypads go to myLutron, and this project has none.":"There are no keypads to export yet.",1);return}
+  mlAsk()});
+function mlSave(o){const {rows,skip}=mlRows(o);
   const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\r\n")+"\r\n"],{type:"text/csv"}));
   a.download=(D.title.trim()||"Keypads").replace(/[^\w -]/g,"")+" - myLutron.csv";document.body.appendChild(a);a.click();a.remove();
-  toast("Saved "+(rows.length-1)+" keypads. myLutron's import can't take the engraving words: press myLutron engraving list and type them in myLutron's engraving screen."+(skip?" "+skip+" non-Alisse keypad"+(skip>1?"s were":" was")+" left out.":""))});
+  toast("Saved "+(rows.length-1)+" keypads. myLutron's import can't take the engraving words: press myLutron engraving list and type them in myLutron's engraving screen."+(skip?" "+skip+" non-Alisse keypad"+(skip>1?"s were":" was")+" left out.":""))}
 let resetArm=0;$("resetBtn").addEventListener("click",e=>{const b=e.currentTarget;
   const lab=MODE==="builder"?"Start new project":"Undo all my changes";
   if(Date.now()-resetArm>4000){resetArm=Date.now();b.textContent=MODE==="builder"?"Tap again to clear this project":"Tap again to undo everything";setTimeout(()=>b.textContent=lab,4000);return}
